@@ -240,32 +240,45 @@ jobs:
             python3 openssl-conan-init.py
           fi
           
-          conan create . cpython-tool/${{ matrix.python_version }}@ \
+          # Conan 2.x syntax: use --name/--version instead of @ symbol
+          conan create . \
+            --name=cpython-tool \
+            --version=${{ matrix.python_version }} \
             --build=missing \
-            -o fips=${{ matrix.fips_enabled }} \
-            -o configure_args="${{ matrix.python_configure_args }}" \
-            -pr:b=default -pr:h=default
+            -o cpython-tool/*:fips=${{ matrix.fips_enabled }} \
+            -o cpython-tool/*:configure_args="${{ matrix.python_configure_args }}" \
+            -o cpython-tool/*:shared=True \
+            -o cpython-tool/*:optimize=2 \
+            -pr:b=default \
+            -pr:h=default
         shell: bash
         
-      - name: Package CPython Tool
+      - name: Package CPython Tool (Zero-Copy Export)
         id: package
         run: |
-          # Export built package to local directory
-          conan export-pkg . cpython-tool/${{ matrix.python_version }}@ \
-            --package-folder=./package_export
-            
-          # Create distributable package
+          # Get package reference
+          PKG_REF="cpython-tool/${{ matrix.python_version }}"
+          
+          # Find package in Conan cache (already packaged by conan create)
+          PKG_PATH=$(conan cache path "$PKG_REF:*")
+          
+          # Create distributable archive from cache
           PACKAGE_NAME="${{ matrix.package_name }}"
           
           if [[ "${{ runner.os }}" == "Windows" ]]; then
-            powershell -Command "Compress-Archive -Path './package_export/*' -DestinationPath '${PACKAGE_NAME}.zip'"
+            # Windows: Create zip from cache
+            cd "$PKG_PATH"
+            powershell -Command "Compress-Archive -Path '*' -DestinationPath '${GITHUB_WORKSPACE}/${PACKAGE_NAME}.zip'"
             echo "package_file=${PACKAGE_NAME}.zip" >> $GITHUB_OUTPUT
           else
-            tar -czf "${PACKAGE_NAME}.tar.gz" -C package_export .
+            # Unix: Create tarball from cache
+            cd "$PKG_PATH"
+            tar -czf "${GITHUB_WORKSPACE}/${PACKAGE_NAME}.tar.gz" .
             echo "package_file=${PACKAGE_NAME}.tar.gz" >> $GITHUB_OUTPUT
           fi
           
           echo "package_name=${PACKAGE_NAME}" >> $GITHUB_OUTPUT
+          echo "package_path=$PKG_PATH" >> $GITHUB_OUTPUT
         shell: bash
         
       # @security Binary SBOM Generation
@@ -273,7 +286,7 @@ jobs:
         if: ${{ !inputs.skip_security_scan }}
         uses: anchore/sbom-action@v0
         with:
-          path: ./package_export
+          path: ${{ steps.package.outputs.package_path }}
           format: cyclonedx-json
           output-file: ${{ matrix.package_name }}-sbom.cyclonedx.json
           
@@ -283,7 +296,7 @@ jobs:
         uses: aquasecurity/trivy-action@master
         with:
           scan-type: 'fs'
-          scan-ref: './package_export'
+          scan-ref: ${{ steps.package.outputs.package_path }}
           format: 'sarif'
           output: '${{ matrix.package_name }}-trivy.sarif'
           exit-code: '1' # Block on CRITICAL findings

@@ -49,7 +49,11 @@ jobs:
         run: python openssl-conan-init.py  # Stdlib only [user-information]
       - name: Build with Conan
         run: |
-          conan create . ${{ inputs.version }} -pr=openssl-profiles/default -o fips=${{ inputs.fips }}
+          # Conan 2.x syntax - use --version flag instead of positional argument
+          conan create . \
+            --version=${{ inputs.version }} \
+            -pr=openssl-profiles/default \
+            -o fips=${{ inputs.fips }}
           # Security: Fail on build errors
           if [ $? -ne 0 ]; then exit 1; fi
       - if: inputs.enable-sbom
