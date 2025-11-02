@@ -1,0 +1,1 @@
+. "/home/sparrow/.openssl-bootstrap/cpy/conanrunenv-release-x86_64.sh"

@@ -1,0 +1,1 @@
+. "/home/sparrow/.openssl-bootstrap/cpy/deactivate_conanbuildenv-release-x86_64.sh"

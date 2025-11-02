@@ -185,23 +185,29 @@ jobs:
         with:
           version: ${{ env.CONAN_VERSION }}
           
-      - name: Install Platform Dependencies
+      - name: Install Linux Dependencies
+        if: runner.os == 'Linux'
         run: |
-          if [[ "${{ runner.os }}" == "Linux" ]]; then
-            sudo apt-get update
-            sudo apt-get install -y build-essential libbz2-dev libdb-dev \
-              libreadline-dev libffi-dev libgdbm-dev liblzma-dev \
-              libncursesw5-dev libssl-dev libsqlite3-dev tk-dev \
-              uuid-dev zlib1g-dev gpg wget tar xz-utils
-            if [[ "${{ matrix.platform }}" == "linux-aarch64" ]]; then
-              sudo apt-get install -y gcc-aarch64-linux-gnu
-            fi
-          elif [[ "${{ runner.os }}" == "macOS" ]]; then
-            brew install openssl readline sqlite3 xz zlib tcl-tk gnupg
-          elif [[ "${{ runner.os }}" == "Windows" ]]; then
-            # Dependencies handled by conanfile.py
-            echo "Windows dependencies managed by Conan"
+          sudo apt-get update
+          sudo apt-get install -y build-essential libbz2-dev libdb-dev \
+            libreadline-dev libffi-dev libgdbm-dev liblzma-dev \
+            libncursesw5-dev libssl-dev libsqlite3-dev tk-dev \
+            uuid-dev zlib1g-dev gpg wget tar xz-utils
+          if [[ "${{ matrix.platform }}" == "linux-aarch64" ]]; then
+            sudo apt-get install -y gcc-aarch64-linux-gnu
           fi
+        shell: bash
+      
+      - name: Install macOS Dependencies
+        if: runner.os == 'macOS'
+        run: |
+          brew install openssl readline sqlite3 xz zlib tcl-tk gnupg
+        shell: bash
+      
+      - name: Windows Dependencies
+        if: runner.os == 'Windows'
+        run: |
+          echo "Windows dependencies managed by Conan"
         shell: bash
         
       # @security GPG verification setup
@@ -377,7 +383,7 @@ jobs:
             test -d extracted/lib
           fi
           
-          echo "✅ Package structure validation passed for ${{ matrix.platform }}"
+          echo "? Package structure validation passed for ${{ matrix.platform }}"
           
       # @cursor PR Comment: Package validation results
       - name: Comment Validation Results
@@ -390,7 +396,7 @@ jobs:
               issue_number: context.issue.number,
               owner: context.repo.owner,
               repo: context.repo.repo,
-              body: '✅ CPython package validation passed for ${{ matrix.platform }}'
+              body: '? CPython package validation passed for ${{ matrix.platform }}'
             });
 
   # @cursor: Spawn agent for comprehensive testing if all builds succeed
@@ -435,22 +441,22 @@ jobs:
           VALIDATION_SUCCESS="${{ needs.validate-packages.result == 'success' }}"
           SKIP_SECURITY="${{ inputs.skip_security_scan }}"
           
-          echo "## 🎯 Quality Gate Results" >> $GITHUB_STEP_SUMMARY
+          echo "## ?? Quality Gate Results" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "| Component | Status |" >> $GITHUB_STEP_SUMMARY
           echo "|-----------|--------|" >> $GITHUB_STEP_SUMMARY
-          echo "| Security Scan | $([[ $SECURITY_SUCCESS == 'true' || $SKIP_SECURITY == 'true' ]] && echo '✅ Passed' || echo '❌ Failed') |" >> $GITHUB_STEP_SUMMARY
-          echo "| Build | $([[ $BUILD_SUCCESS == 'true' ]] && echo '✅ Success' || echo '❌ Failed') |" >> $GITHUB_STEP_SUMMARY
-          echo "| Validation | $([[ $VALIDATION_SUCCESS == 'true' ]] && echo '✅ Passed' || echo '❌ Failed') |" >> $GITHUB_STEP_SUMMARY
-          echo "| FIPS Compliance | $([[ '${{ inputs.fips_enabled }}' != 'false' ]] && echo '✅ Enabled' || echo '⏸️ Disabled') |" >> $GITHUB_STEP_SUMMARY
+          echo "| Security Scan | $([[ $SECURITY_SUCCESS == 'true' || $SKIP_SECURITY == 'true' ]] && echo '? Passed' || echo '? Failed') |" >> $GITHUB_STEP_SUMMARY
+          echo "| Build | $([[ $BUILD_SUCCESS == 'true' ]] && echo '? Success' || echo '? Failed') |" >> $GITHUB_STEP_SUMMARY
+          echo "| Validation | $([[ $VALIDATION_SUCCESS == 'true' ]] && echo '? Passed' || echo '? Failed') |" >> $GITHUB_STEP_SUMMARY
+          echo "| FIPS Compliance | $([[ '${{ inputs.fips_enabled }}' != 'false' ]] && echo '? Enabled' || echo '?? Disabled') |" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           
           # @cursor: Generate quality gate report for PR review agents
           if [[ "$BUILD_SUCCESS" == "true" && ("$SECURITY_SUCCESS" == "true" || "$SKIP_SECURITY" == "true") && "$VALIDATION_SUCCESS" == "true" ]]; then
-            echo "✅ **GO** - All quality gates passed" >> $GITHUB_STEP_SUMMARY
+            echo "? **GO** - All quality gates passed" >> $GITHUB_STEP_SUMMARY
             echo "::notice::Quality Gate PASSED - CPython build ready for deployment"
           else
-            echo "❌ **NO-GO** - Quality gate failures detected" >> $GITHUB_STEP_SUMMARY
+            echo "? **NO-GO** - Quality gate failures detected" >> $GITHUB_STEP_SUMMARY
             echo "::error::Quality Gate FAILED - Security=$SECURITY_SUCCESS, Build=$BUILD_SUCCESS, Validation=$VALIDATION_SUCCESS"
             exit 1
           fi

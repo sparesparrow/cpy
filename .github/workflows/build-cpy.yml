@@ -32,7 +32,6 @@ on:
     secrets:
       CLOUDSMITH_API_KEY:
         required: false
-      inherits: inherit  # Pass org secrets [web:27]
 
 jobs:
   build:
